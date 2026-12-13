@@ -1,5 +1,7 @@
 # mcp-cad-tools
 
+![mcp-cad-tools: Connect AI agents to SOLIDWORKS for 3D parts, assemblies, and drawings](assets/mcp-cad-tools-banner.webp)
+
 [![CI](https://github.com/alkank/mcp-cad-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/alkank/mcp-cad-tools/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
