@@ -11,7 +11,8 @@ soheil-mp/solidworks-mcp and rdolan5/solidworks-mcp-2 (see THIRD-PARTY-NOTICES.m
 - Y-up and Z-up parts: orientation detection from the default planes, `new_document(up_axis=...)` with automatic
   template selection, `--up-axis`, orientation in `sw_info`, `new_document` and `start_sketch`.
 - Any SOLIDWORKS UI language (English default names map to localized feature, folder, mate, sheet, view and
-  configuration names) and any document unit system (MMGS, MKS, CGS, IPS); results stay in mm and degrees.
+  configuration names) and any document unit system (MMGS, MKS, CGS, IPS); results stay in mm and degrees. Drawings of MKS
+  and CGS models are shown in mm (ISO 129-1), since SOLIDWORKS rounds hole callouts to 2 decimals of the length unit.
 - Protection of the engineer's own documents (`activate_document(allow_edit=true)` to unlock), automatic backups
   before files are overwritten.
 - Per-call time limits with TIMEOUT and BUSY answers that name a blocking dialog; `dialog_list` and `dialog_respond`.

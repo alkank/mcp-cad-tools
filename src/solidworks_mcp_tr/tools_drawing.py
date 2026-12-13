@@ -691,17 +691,12 @@ def _inherit_settings(drawing_doc: Any, model_path: Path) -> None:
     C = SW.C
     for pref in (C.swDetailingDimensionStandard, C.swUnitSystem, C.swUnitsLinearDecimalPlaces):
         dst.SetUserPreferenceInteger(pref, 0, src.GetUserPreferenceInteger(pref, 0))
-    # MKS and CGS default to 2 decimals of a metre or centimetre: on a drawing that rounds a 3.3 mm hole to 0.00 m.
-    # Keep the model's unit but show at least 0.01 mm.
-    unit_mm = LENGTH_UNITS.get(dst.GetUserPreferenceInteger(C.swUnitsLinear, 0), (1.0, ""))[0]
-    if unit_mm > 1.0:
-        needed = min(8, 2 + math.ceil(math.log10(unit_mm) - 1e-9))
-        # unit decimals, dimension (and hole callout) precision and hole table location precision are separate settings
-        for pref in (C.swUnitsLinearDecimalPlaces, C.swDetailingLinearDimPrecision, C.swHoleTableHoleLocationPrecision):
-            if dst.GetUserPreferenceInteger(pref, 0) < needed:
-                dst.SetUserPreferenceInteger(pref, 0, needed)
-        # model dimensions shown on the drawing (hole sizes too) take the model's own precision unless unlinked
-        dst.SetUserPreferenceToggle(C.swDetailingLinearDimPrecisionLinkWithModel, 0, False)
+    # Drawings of metre or centimetre models are shown in millimetres (ISO 129-1). Kept in metres, SOLIDWORKS rounds
+    # hole callouts and hole table sizes to the unit's 2 decimals (a 3.3 mm hole reads 0.00) whatever precision is set.
+    if LENGTH_UNITS.get(dst.GetUserPreferenceInteger(C.swUnitsLinear, 0), (1.0, ""))[0] > 1.0:
+        dst.SetUserPreferenceInteger(C.swUnitSystem, 0, C.swUnitSystem_Custom)
+        dst.SetUserPreferenceInteger(C.swUnitsLinear, 0, C.swMM)
+        dst.SetUserPreferenceInteger(C.swUnitsLinearDecimalPlaces, 0, 2)
 
 
 def _model_path(model: str) -> Path:
