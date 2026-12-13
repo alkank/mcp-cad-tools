@@ -79,3 +79,7 @@ solidworks-mcp-tr install
 - Simulation araçları parçalarda çalışır, doğrusal analizdir; kuvvetler yüzeylere normal ve alana göre eşit dağıtılır. Montajlarda temas tanımı SOLIDWORKS'te yapılmalıdır.
 - CAM ve makro/VBA çalıştırma kasıtlı olarak yoktur.
 - Diğer sınırlar için [İngilizce README'deki "Limitations" listesine](README.md#limitations) bakın.
+
+## Teşekkür
+
+Bu reponun yapımında Claude Code ve Codex'ten destek alınmıştır.

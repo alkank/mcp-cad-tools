@@ -119,3 +119,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the version-compatibility rules and [
 ## License
 
 MIT. Based on 0xFFD/solidworks-mcp (MIT). SOLIDWORKS is a registered trademark of Dassault Systèmes SolidWorks Corporation; this project is not affiliated with or endorsed by Dassault Systèmes.
+
+## Acknowledgements
+
+This repository was built with the help of Claude Code and Codex.
