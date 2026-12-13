@@ -6,6 +6,7 @@ from mcp.server.mcpserver import MCPServer
 
 from . import (  # noqa: F401
     __version__,
+    discovery,
     registry,
     tools_assembly,
     tools_doc,
@@ -25,7 +26,8 @@ from .registry import TOOLS, app  # noqa: F401
 
 INSTRUCTIONS = """\
 SOLIDWORKS CAD server for SOLIDWORKS 2024-2027. Units: every length is in millimetres and every angle in degrees, in and out.
-sw_info reports the SOLIDWORKS version, whether it is supported, the active document's owner and its up axis
+sw_info reports the SOLIDWORKS version, whether it is supported, which tools are verified by live tests on it
+(the others are pilot: check their results with extra care), the active document's owner and its up axis
 (Y-up or Z-up: the default planes differ, so read the plane normals new_document and start_sketch return).
 Documents the user opened are protected: tools that change them answer PROTECTED until the user agrees and you
 call activate_document(name, allow_edit=true). Files are backed up before they are overwritten.
@@ -90,18 +92,27 @@ mcp = MCPServer(
     website_url="https://github.com/alkank/mcp-cad-tools",
 )
 
+# Every tool, also in discovery mode, where call_tool runs them from here
+catalog = MCPServer(name="mcp-solidworks-catalog")
+
 for _fn, _annotations in TOOLS:
     if getattr(_fn, "requires", None) is None:
         mcp.add_tool(_fn, annotations=_annotations, structured_output=False)
+        catalog.add_tool(_fn, annotations=_annotations, structured_output=False)
 
 
 def configure(settings: Settings) -> registry.App:
-    """Apply the settings and register the opt-in tools they enable (e.g. sw_api with --allow-raw-api)."""
+    """Apply the settings, register the opt-in tools they enable (e.g. sw_api with --allow-raw-api) and, in
+    discovery mode, list only the find_tools, describe_tool and call_tool gateway."""
     a = registry.configure(settings)
     for fn, ann in TOOLS:
         flag = getattr(fn, "requires", None)
         if flag and getattr(settings, flag, False):
             mcp.add_tool(fn, annotations=ann, structured_output=False)
+            catalog.add_tool(fn, annotations=ann, structured_output=False)
+    if settings.tool_mode == "discovery":
+        discovery.install(mcp, catalog)
+        mcp._lowlevel_server.instructions = discovery.INSTRUCTIONS + INSTRUCTIONS
     return a
 
 

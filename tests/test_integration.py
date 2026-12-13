@@ -129,7 +129,11 @@ def test_bracket_workflow(tmp_path: Path):
             assert len(drw["views"]) == 4
             await c.call("section_view", view=drw["views"][0]["name"])
             pdf = await c.call("export", path="bracket.pdf")
-            assert pdf["bytes"] > 10000
+            assert pdf["bytes"] > 10000 and pdf["fresh"] and len(pdf["sha256"]) == 64
+            check = pdf["pdf_check"]  # every dimension on the sheet is printed in the PDF
+            assert check["pages"] == check["sheets"] == 1 and check["dimensions"] > 0 and check["missing"] == [], check
+            again = await c.call("export", path="bracket.pdf")  # same path again: rewritten, not the old file
+            assert again["fresh"] and again["pdf_check"]["missing"] == []
             await c.call("close_document", name="bracket.SLDDRW")
         finally:
             await c.call("close_document")
@@ -528,6 +532,8 @@ def test_drawing_details(tmp_path: Path):
             await c.call("save_document")
             pdf = await c.call("export", path="block.pdf")
             assert pdf["bytes"] > 10000
+            check = pdf["pdf_check"]  # all sheets, tolerances and fits
+            assert check["pages"] == check["sheets"] > 1 and check["found"] == check["dimensions"] > 0, check
             await c.call("close_document")
 
             # a long bar at a set scale, shortened with a broken view
@@ -2403,3 +2409,29 @@ def test_model_views_on_a_drawing(tmp_path: Path):
             await c.call("close_document")
 
     run(tmp_path / "workspace", body, "--root", str(tmp_path))
+
+
+def test_discovery_mode(tmp_path: Path):
+    """--tool-mode discovery lists three gateway tools; call_tool runs every tool, images and errors included."""
+
+    async def body(c: Session):
+        assert [t.name for t in (await c.s.list_tools()).tools] == ["find_tools", "describe_tool", "call_tool"]
+        assert (await c.call("find_tools", query="new part document"))["tools"][0]["name"] == "new_document"
+        assert (await c.call("describe_tool", name="extrude"))["levels"]["2027"] == "verified"
+        caps = (await c.call("call_tool", name="sw_info"))["capabilities"]
+        assert caps["verified"] > 100 and caps["evidence"]["revision"].startswith("35.")
+        await c.call("call_tool", name="new_document", arguments={"kind": "part"})
+        try:
+            await c.call("call_tool", name="start_sketch", arguments={"on": "plane:Top"})
+            await c.call("call_tool", name="sketch", arguments={"entities": [{"type": "rectangle", "corner1": [0, 0], "corner2": [40, 20]}]})
+            await c.call("call_tool", name="finish_sketch")
+            await c.call("call_tool", name="extrude", arguments={"depth": 10})
+            mass = await c.call("call_tool", name="mass_properties")
+            assert mass["volume_mm3"] == pytest.approx(8000, rel=1e-3)
+            _, images = await c.call("call_tool", name="screenshot")
+            assert images and images[0].mime_type == "image/png"
+            assert "depth" in await c.fails("call_tool", name="extrude", arguments={"depth": "deep"})  # argument checks still apply
+        finally:
+            await c.call("call_tool", name="close_document", arguments={"save": False})
+
+    run(tmp_path, body, "--tool-mode", "discovery")

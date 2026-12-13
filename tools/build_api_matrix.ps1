@@ -83,7 +83,12 @@ $doc = [ordered]@{
   members = $mOut
   constants = $cOut
 }
+# Keep the per-tool levels written by tools/build_capabilities.py (rerun it after adding a version)
+if (Test-Path $Out) {
+  $old = [IO.File]::ReadAllText([IO.Path]::GetFullPath($Out)) | ConvertFrom-Json
+  if ($old.capabilities) { $doc.capabilities = $old.capabilities }
+}
 New-Item -ItemType Directory -Force (Split-Path $Out) | Out-Null
-$json = $doc | ConvertTo-Json -Depth 5 -Compress
+$json = $doc | ConvertTo-Json -Depth 8 -Compress
 [IO.File]::WriteAllText([IO.Path]::GetFullPath($Out), $json, (New-Object Text.UTF8Encoding($false)))
 "versions: $($all -join ', ')  members: $($members.Count)  version-dependent interfaces: $($iOut.Count)  members: $($mOut.Count)  constants: $($cOut.Count)"

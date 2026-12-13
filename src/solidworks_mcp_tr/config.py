@@ -47,6 +47,8 @@ class Settings:
     backups: bool = True
     # Register sw_api and sw_api_batch: full access to the SolidWorks COM API (off by default).
     allow_raw_api: bool = False
+    # "all": list every tool; "discovery": list only find_tools, describe_tool and call_tool (smaller context).
+    tool_mode: str = "all"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -74,12 +76,16 @@ class Settings:
         if _flag("NO_BACKUPS"):
             s.backups = False
         s.allow_raw_api = _flag("ALLOW_RAW_API")
+        if v := _env("TOOL_MODE"):
+            s.tool_mode = v.strip().lower()
         s.validate()
         return s
 
     def validate(self) -> None:
         if self.up_axis not in ("template", "y", "z"):
             raise ValueError(f"up_axis must be template, y or z, not {self.up_axis!r}")
+        if self.tool_mode not in ("all", "discovery"):
+            raise ValueError(f"tool_mode must be all or discovery, not {self.tool_mode!r}")
         if self.timeout <= 0:
             raise ValueError("timeout must be positive")
 

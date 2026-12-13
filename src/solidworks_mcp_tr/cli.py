@@ -29,6 +29,8 @@ def _server_options(p: argparse.ArgumentParser) -> None:
     g.add_argument("--no-backups", action="store_true", help="Do not copy files to <workspace>/backups before overwriting them.")
     g.add_argument("--allow-raw-api", action="store_true",
                    help="Register sw_api and sw_api_batch, which can call any SolidWorks API member (full trust).")
+    g.add_argument("--tool-mode", choices=("all", "discovery"),
+                   help="all: list every tool (default); discovery: list only find_tools, describe_tool and call_tool.")
 
 
 def _settings(ns: argparse.Namespace) -> Settings:
@@ -59,6 +61,8 @@ def _settings(ns: argparse.Namespace) -> Settings:
         s.backups = False
     if ns.allow_raw_api:
         s.allow_raw_api = True
+    if ns.tool_mode:
+        s.tool_mode = ns.tool_mode
     s.validate()
     return s
 
@@ -81,6 +85,8 @@ def _forward(ns: argparse.Namespace) -> list[str]:
         out += ["--up-axis", ns.up_axis]
     if ns.timeout:
         out += ["--timeout", f"{ns.timeout:g}"]
+    if ns.tool_mode:
+        out += ["--tool-mode", ns.tool_mode]
     return out
 
 
@@ -206,7 +212,8 @@ def cmd_doctor(ns: argparse.Namespace) -> int:
         line("FAIL", "workspace", f"{s.workspace}: {e}")
     line("ok" if s.audit_path else "warn", "audit log", str(s.audit_path) if s.audit_path else "disabled")
     modes = (("read-only", s.read_only), ("marking required", s.require_marking), ("raw API allowed", s.allow_raw_api),
-             ("user documents editable", not s.protect_user_documents), ("no backups", not s.backups))
+             ("user documents editable", not s.protect_user_documents), ("no backups", not s.backups),
+             ("discovery tool mode", s.tool_mode == "discovery"))
     line("info", "mode", ", ".join(m for m, on in modes if on) or "read/write, user documents protected, backups on")
     line("info", "new documents", f"up axis: {s.up_axis}; call time limit {s.timeout:g} s")
     return 0 if ok else 1

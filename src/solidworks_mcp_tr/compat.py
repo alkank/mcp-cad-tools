@@ -36,6 +36,28 @@ def matrix() -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def levels(tool: str) -> dict[str, str]:
+    """Capability level of a tool per SOLIDWORKS version ({"2024": "pilot", ..., "2027": "verified"}): verified
+    when a live integration test that passed on that version runs it, pilot otherwise (see tools/build_capabilities.py)."""
+    per = matrix().get("capabilities", {}).get("tools", {}).get(tool, {})
+    return {str(year(int(m))): lvl for m, lvl in per.items()}
+
+
+def level_summary(major: int) -> dict[str, Any]:
+    """How many tools are verified or pilot on one version, with the pilot tool names and the test evidence."""
+    caps = matrix().get("capabilities", {})
+    key = str(major)
+    pilot = sorted(t for t, per in caps.get("tools", {}).items() if per.get(key, "pilot") != "verified")
+    out: dict[str, Any] = {"verified": len(caps.get("tools", {})) - len(pilot), "pilot": len(pilot)}
+    if pilot and len(pilot) <= 20:
+        out["pilot_tools"] = pilot
+    if ev := caps.get("evidence", {}).get(key):
+        out["evidence"] = ev
+    else:
+        out["note"] = f"No live test run on {label(major)} yet: every tool is pilot there, so check each result."
+    return out
+
+
 def versions_with(iface: str, member: str | None = None) -> list[int]:
     """Versions (major numbers) whose API has the interface, or the interface member. A name the matrix does
     not list exists in every version it covers."""

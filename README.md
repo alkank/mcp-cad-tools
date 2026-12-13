@@ -4,15 +4,15 @@
 
 [![CI](https://github.com/alkank/mcp-cad-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/alkank/mcp-cad-tools/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
-![SOLIDWORKS](https://img.shields.io/badge/SOLIDWORKS-2024%20%7C%202025%20%7C%202026%20%7C%202027-E2231A)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![SOLIDWORKS](https://img.shields.io/badge/SOLIDWORKS-2024%20%7C%202025%20%7C%202026%20%7C%202027-E2231A)](https://www.solidworks.com/product/solidworks-design)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-server-6E56CF)
 [![Agent skills](https://img.shields.io/badge/agent%20skills-4-orange)](skills/)
-![UI languages](https://img.shields.io/badge/UI%20languages-any-blue)
-![Units](https://img.shields.io/badge/units-MMGS%20%7C%20MKS%20%7C%20CGS%20%7C%20IPS-lightgrey)
 
 **MCP server for SOLIDWORKS 2024, 2025, 2026 and 2027.** It lets an AI agent in Claude Code, Claude Desktop, Codex, Cursor, VS Code or any MCP client build parts, assemblies, drawings and analyses in SOLIDWORKS.
+
+Built and maintained by [@alkank](https://github.com/alkank), an experienced CAD/CAE/CAM mechanical engineer.
 
 Python package and command: `solidworks-mcp-tr` · MCP connection name: `mcp-solidworks`
 
@@ -36,6 +36,8 @@ It combines the best of three open-source servers (details in [THIRD-PARTY-NOTIC
 - **Any UI language and unit system.** Feature, folder, mate, sheet, view and configuration names follow the SOLIDWORKS UI language; the server maps English default names (`Sketch1`, `D1@Boss-Extrude1`, `Sheet1`, `Default`) to the localized ones by feature type, and falls back to the English template and table folders. Tool inputs and results are always mm and degrees, whether the document shows MMGS, MKS (SI), CGS or IPS; `new_document` keeps the template's unit system. Drawings take the model's units, except that metre and centimetre models get millimetre drawings (ISO 129-1): in metres SOLIDWORKS rounds hole callouts to 0.00.
 - **CAD skills** (`skills/`): `cad-model-review` (read-only review), `cad-drawing-to-3d` (parametric part from a drawing), `cad-3d-to-drawing` (associative drawing, PDF/DXF) and `cad-assembly` (assembly, mates, interference, BOM). Copy them to `.claude/skills/` for Claude Code or `.agents/skills/` for Codex; see `skills/README.md`.
 - **Pack and Go** (`doc_pack`) and opt-in **raw API access** (`sw_api`, `sw_api_batch`, `sw_api_refs`, registered only with `--allow-raw-api`).
+- **Checked outputs.** Every export and save checks that the file was really written in this call: SOLIDWORKS can report success and write nothing, and an older file at the same path would then pass for the result (`STALE` error). Results carry the size and SHA-256. A drawing exported to PDF is read back (`pdf_check`): one page per sheet, and every visible dimension's value found in the PDF text, with the missing ones listed.
+- **Discovery mode** (`--tool-mode discovery`): the client sees three tools, `find_tools`, `describe_tool` and `call_tool`, instead of all 121. The tool list shrinks from about 41,000 tokens to about 500; every tool still runs through `call_tool` with the same checks and audit.
 
 ## Install
 
@@ -78,7 +80,7 @@ All lengths are millimetres and all angles degrees, in both directions.
 | Assemblies | `insert_component`, `list_components`, `add_mate`, `exploded_view`, `subassembly`, `motion_study`, `interference_check`, `bom` |
 | Raw API (opt-in) | `sw_api`, `sw_api_batch`, `sw_api_refs` |
 
-121 tools and one prompt (`design`) are registered by default (three more with `--allow-raw-api`). Tools carry MCP annotations (`readOnlyHint`, `destructiveHint`) so clients can approve reads automatically.
+121 tools and one prompt (`design`) are registered by default (three more with `--allow-raw-api`; only three gateway tools with `--tool-mode discovery`, or `SOLIDWORKS_MCP_TR_TOOL_MODE=discovery`). Tools carry MCP annotations (`readOnlyHint`, `destructiveHint`) so clients can approve reads automatically.
 
 ## Version support
 
@@ -90,6 +92,8 @@ All lengths are millimetres and all angles degrees, in both directions.
 | 2024 | 32 | Supported; no Z-up parts in this version |
 
 Newer versions are expected to work (the server keeps everything the newest known version has) and are reported as untested.
+
+**Capability levels.** `api_matrix.json` also gives every tool a level per version: `verified` when a live integration test that passed on that version runs the tool (at least once, not every option), `pilot` when the API is there but no live test has run it. Today 122 of 124 tools are verified on 2027 and all are pilot on 2024-2026. `sw_info` reports the counts for the running version, and in discovery mode `find_tools` and `describe_tool` show each tool's levels. `tools/build_capabilities.py` rebuilds the levels from the tests and the recorded runs; a unit test fails when they are out of date or claim a run that is not recorded.
 
 ## Limitations
 

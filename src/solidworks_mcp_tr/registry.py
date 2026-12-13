@@ -7,6 +7,7 @@ server collects everything registered here and adds it to the MCP server.
 from __future__ import annotations
 
 import functools
+import hashlib
 import inspect
 import json
 import shutil
@@ -72,6 +73,33 @@ class App:
             n += 1
         shutil.copy2(p, target)
         return target
+
+
+def file_state(p: Path) -> tuple[int, int] | None:
+    """(modification time in ns, size) of a file, or None when it does not exist: taken before a write."""
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def check_fresh(p: Path, before: tuple[int, int] | None, what: str) -> dict:
+    """Make sure a write really produced `p` in this call. SOLIDWORKS can report success while writing nothing,
+    and an older file at the same path (kept there, only copied to backups) would then pass for the result."""
+    after = file_state(p)
+    if after is None:
+        raise SwError(f"{what}: SolidWorks reported no error but wrote no file at {p}.")
+    if before is not None and after == before:
+        raise SwError(f"STALE: {what}: {p.name} was not rewritten (it is the file that was already there). "
+                      "Nothing was exported; check the document and try again.")
+    if after[1] == 0:
+        raise SwError(f"{what}: {p.name} was written but is empty.")
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return {"file": str(p), "bytes": after[1], "sha256": h.hexdigest(), "fresh": True}
 
 
 APP: App | None = None

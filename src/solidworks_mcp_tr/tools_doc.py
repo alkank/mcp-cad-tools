@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -13,7 +14,7 @@ from . import __version__, compat, orientation, ownership
 from . import geometry as g
 from .com import SW, const_name, const_names, doc_kind, doc_units_info, lang_dir, with_english_fallback
 from .errors import SwError
-from .registry import DESTRUCTIVE, READ_ONLY, WRITES, app, tool
+from .registry import DESTRUCTIVE, READ_ONLY, WRITES, app, check_fresh, file_state, tool
 
 NATIVE = {".sldprt": 1, ".sldasm": 2, ".slddrw": 3}
 
@@ -123,6 +124,7 @@ def sw_info() -> dict:
         "solidworks": SW.version_label(),
         "revision": SW.revision(),
         "support": {**compat.support_status(major), "supported_versions": [compat.label(m) for m in compat.SUPPORTED]},
+        "capabilities": compat.level_summary(major),
         "server": __version__,
         "workspace": str(a.settings.workspace.resolve()),
         "read_only": a.settings.read_only,
@@ -278,9 +280,11 @@ def import_file(
         out["surface_bodies"] = len(SW.part(doc).GetBodies2(1, True) or [])
     if save_as:
         target = a.path(save_as, suffixes=(".sldprt", ".sldasm"))
+        before = file_state(target)
         ok, err, _ = doc.Extension.SaveAs3(str(target), 0, SW.C.swSaveAsOptions_Silent, None, None, 0, 0)
         if not ok:
             raise SwError(f"Imported, but saving to {target} failed: {_save_errors(err)}")
+        check_fresh(target, before, "Save after import")
         out["saved"] = doc.GetPathName()
     return out
 
@@ -323,14 +327,20 @@ def save_document(
             p = p.with_suffix(want) if p.suffix.lower() in NATIVE or not p.suffix else p
             if p.suffix.lower() != want:
                 raise SwError(f"A {doc_kind(doc)} must be saved as {want}. Use export for other formats.")
+        before = file_state(p)
         ok, err, warn = ext.SaveAs3(str(p), 0, C.swSaveAsOptions_Silent, None, None, 0, 0)
     else:
         if not doc.GetPathName():
             raise SwError("This document has never been saved; pass path='name.sldprt'.")
+        p = Path(doc.GetPathName())
+        before = file_state(p)
+        if not doc.GetSaveFlag() and before is not None:  # nothing changed since the last save: SOLIDWORKS writes nothing
+            return {"saved": doc.GetPathName(), "unchanged": True, "bytes": before[1]}
         ok, err, warn = doc.Save3(C.swSaveAsOptions_Silent, 0, 0)
     if not ok:
         raise SwError(f"Save failed: {_save_errors(err)}")
-    return {"saved": doc.GetPathName(), "warnings_code": warn or None}
+    written = check_fresh(Path(doc.GetPathName()) if doc.GetPathName() else p, before, "Save")
+    return {"saved": doc.GetPathName(), "bytes": written["bytes"], "warnings_code": warn or None}
 
 
 @tool(WRITES)
@@ -354,6 +364,7 @@ def export(
     ext = SW.cast(doc.Extension, "IModelDocExtension")
     doc.ClearSelection2(True)  # a selection would limit some exports to the selected entities
     out: dict = {"format": sfx.lstrip(".")}
+    before = file_state(p)  # an older file stays at the path (backups only copy it): the result must be newer
     if sfx in (".step", ".stp"):
         out.update(_export_step(doc, ext, p, step_ap))
     else:
@@ -370,9 +381,11 @@ def export(
         finally:
             if one_file:
                 sw.SetUserPreferenceToggle(C.swSTLComponentsIntoOneFile, was)
-        if not ok or not p.exists():
+        if not ok:
             raise SwError(f"Export to {p.name} failed: {_save_errors(err) or 'SolidWorks wrote no file'}.")
-    out = {"file": str(p), "bytes": p.stat().st_size, **out}
+    out = {**check_fresh(p, before, f"Export to {sfx.lstrip('.').upper()}"), **out}
+    if sfx == ".pdf" and kind == "drawing":
+        out["pdf_check"] = verify_pdf(p, doc, all_sheets)
     if mark:
         out["marking"] = mark
     return out
@@ -391,6 +404,57 @@ def verify_step(p: Path) -> dict:
     schema = m.group(1).split(" ")[0].upper() if m else "UNKNOWN"
     ap = next((v for k, v in _STEP_SCHEMAS.items() if schema.startswith(k)), schema)
     return {"step_protocol": ap, "solids": text.count("MANIFOLD_SOLID_BREP") + text.count("BREP_WITH_VOIDS"), "faces": text.count("ADVANCED_FACE")}
+
+
+_NUMBER = re.compile(r"(?<![\d.,])\d+(?:[.,]\d+)?")
+
+
+def pdf_numbers(text: str) -> list[tuple[float, int]]:
+    """(value, decimal places) of every number in PDF text; a decimal comma counts as a point."""
+    out = []
+    for m in _NUMBER.finditer(text):
+        s = m.group(0).replace(",", ".")
+        out.append((float(s), len(s.split(".")[1]) if "." in s else 0))
+    return out
+
+
+def match_dimensions(expected: list[tuple[str, float]], text: str) -> dict:
+    """Find each drawing dimension (name, value in the drawing's units) among the numbers printed in the PDF.
+    A printed number matches when the value rounds to it at the number's own decimals; each printed number
+    matches one dimension only, so two equal dimensions need two printed numbers."""
+    numbers = pdf_numbers(text)
+    used = [False] * len(numbers)
+    missing = []
+    for name, value in sorted(expected, key=lambda e: e[1]):
+        best = None
+        for i, (n, places) in enumerate(numbers):
+            diff = abs(abs(value) - n)
+            if not used[i] and diff <= 0.5 * 10 ** -places + 1e-6 and (best is None or diff < best[0]):
+                best = (diff, i)
+        if best is None:
+            missing.append({"name": name, "value": round(value, 6)})
+        else:
+            used[best[1]] = True
+    return {"dimensions": len(expected), "found": len(expected) - len(missing), "missing": missing}
+
+
+def verify_pdf(p: Path, doc: Any, all_sheets: bool) -> dict:
+    """Read the exported PDF back: one page per sheet, and every visible dimension's value printed on it."""
+    from pypdf import PdfReader
+
+    from .tools_drawing import shown_dimensions
+
+    reader = PdfReader(str(p))
+    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    drw = SW.drawing(doc)
+    sheets = list(drw.GetSheetNames() or []) if all_sheets else [SW.cast(drw.GetCurrentSheet(), "ISheet").GetName()]
+    out = {"pages": len(reader.pages), "sheets": len(sheets), **match_dimensions(shown_dimensions(doc, sheets), text)}
+    if out["pages"] != out["sheets"]:
+        out["warning"] = f"The PDF has {out['pages']} pages for {out['sheets']} sheets."
+    elif out["missing"]:
+        out["warning"] = (f"{len(out['missing'])} of {out['dimensions']} dimensions were not found in the PDF text: check that "
+                          "they are on the sheet and not covered, and look at the PDF.")
+    return out
 
 
 def _export_step(doc, ext, p: Path, step_ap: str) -> dict:

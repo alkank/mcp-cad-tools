@@ -17,7 +17,7 @@ from . import geometry as g
 from . import shapes
 from .com import LENGTH_UNITS, SW, doc_units, mm
 from .errors import SwError
-from .registry import READ_ONLY, WRITES, app, tool
+from .registry import READ_ONLY, WRITES, app, check_fresh, file_state, tool
 from .tools_doc import TEMPLATE_PREFS
 from .tools_features import _dispatch_array, result
 from .tools_sketch import _add, last_sketch
@@ -106,9 +106,11 @@ def _profile_file(shape: str, size: list[float]) -> Path:
         sm.InsertSketch(True)
         pdoc.ClearSelection2(True)
         g.select(pdoc, f"sketch:{name}")
+        before = file_state(path)
         ok, err, _ = pdoc.Extension.SaveAs3(str(path), 0, C.swSaveAsOptions_Silent | C.swSaveAsOptions_Copy, None, None, 0, 0)
-        if not ok or not path.exists():
+        if not ok:
             raise SwError(f"SolidWorks could not save the profile {path.name} (code {err}).")
+        check_fresh(path, before, "Profile save")
     finally:
         sw.CloseDoc(pdoc.GetPathName() or pdoc.GetTitle())
         if active is not None:

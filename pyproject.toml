@@ -24,6 +24,7 @@ dependencies = [
     "pywin32>=306; sys_platform == 'win32'",
     "pillow>=9",
     "tomlkit>=0.12",
+    "pypdf>=4",
 ]
 
 [project.urls]

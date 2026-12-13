@@ -11,9 +11,22 @@ from pydantic import Field
 
 from . import compat, shapes
 from . import geometry as g
-from .com import LENGTH_UNITS, SW, const_name, doc_kind, doc_units_info, lang_dir, mm, to_deg, to_mm, with_english_fallback
+from .com import (
+    LENGTH_UNITS,
+    SW,
+    const_name,
+    doc_kind,
+    doc_length_mm,
+    doc_units,
+    doc_units_info,
+    lang_dir,
+    mm,
+    to_deg,
+    to_mm,
+    with_english_fallback,
+)
 from .errors import SwError
-from .registry import READ_ONLY, WRITES, app, tool
+from .registry import READ_ONLY, WRITES, app, check_fresh, file_state, tool
 from .tools_doc import TEMPLATE_PREFS, find_doc, load_failure, new_drawing, paper_size
 
 # Symbol codes from the SolidWorks symbol library (gtol.sym); IGtol takes them as text.
@@ -1099,9 +1112,11 @@ def create_drawing(
         out["warning"] = (out.get("warning", "") + " " + no_iso).strip()
     if save_as:
         p = a.path(save_as, suffixes=(".slddrw",))
+        before = file_state(p)
         ok, err, _ = doc.Extension.SaveAs3(str(p), 0, C.swSaveAsOptions_Silent, None, None, 0, 0)
         if not ok:
             raise SwError(f"Drawing created but saving to {p} failed (code {err}).")
+        check_fresh(p, before, "Drawing save")
         out["saved"] = str(p)
     return out
 
@@ -2128,6 +2143,26 @@ def _is_vertical(ann: Any) -> bool | None:
     if min(dx, dy) > 0.02 * max(dx, dy, 1e-12):
         return None
     return dx > dy
+
+
+def shown_dimensions(doc: Any, sheets: list[str]) -> list[tuple[str, float]]:
+    """(name, value as the drawing shows it) of every visible dimension on the named sheets: lengths in the
+    drawing's length unit, angles in degrees (angles are left out when the drawing shows another angle unit)."""
+    drw = SW.drawing(doc)
+    per_unit = doc_length_mm(doc)
+    degrees = doc_units(doc)[1] in (0, 1, 2)
+    out = []
+    for sheet in sheets:
+        for v in (SW.cast(drw.Sheet(sheet), "ISheet").GetViews() or []):
+            for name, dd, dim in _view_dims(SW.cast(v, "IView")):
+                if SW.cast(dd.GetAnnotation(), "IAnnotation").Visible == SW.C.swAnnotationHidden:
+                    continue
+                if dim.GetType() == SW.C.swDimensionParamTypeDoubleAngular:
+                    if degrees:
+                        out.append((name, to_deg(dim.SystemValue)))
+                else:
+                    out.append((name, to_mm(dim.SystemValue) / per_unit))
+    return out
 
 
 def _view_dims(v: Any) -> list[tuple[str, Any, Any]]:

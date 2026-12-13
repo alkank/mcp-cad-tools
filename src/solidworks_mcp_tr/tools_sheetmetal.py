@@ -12,7 +12,7 @@ from . import gauge as gauge_mod
 from . import geometry as g
 from .com import SW, lang_dir, mm, rad, to_mm
 from .errors import SwError
-from .registry import READ_ONLY, WRITES, app, tool
+from .registry import READ_ONLY, WRITES, app, check_fresh, file_state, tool
 from .tools_doc import checked_marking
 from .tools_features import _dispatch_array, _last_feature, _select_sketch, feature_error, result
 from .tools_sketch import SketchFrame, sketch_name
@@ -352,9 +352,9 @@ def flat_pattern(
         p.unlink(missing_ok=True)
         opts = 1 | 4 | 16  # flat geometry, bend lines, merge coplanar faces
         ok = SW.part(doc).ExportToDWG2(str(p), doc.GetPathName(), C.swExportToDWG_ExportSheetMetal, True, None, False, False, opts, None)
-        if not ok or not p.exists():
+        if not ok:
             raise SwError(f"SolidWorks could not export the flat pattern to {p.name}.")
-        out["exported"] = {"file": str(p), "bytes": p.stat().st_size}
+        out["exported"] = check_fresh(p, None, "Flat pattern export")  # the old file was deleted first
         if mark:
             out["marking"] = mark
     return out
@@ -648,9 +648,11 @@ def create_forming_tool(
     doc.ClearSelection2(True)
     if f is None or _last_feature(doc).Name == before:
         raise SwError("SolidWorks could not make the forming tool; the punch must stand off the stopping face on one side.")
+    before = file_state(target)
     ok, err, _ = doc.Extension.SaveAs3(str(target), 0, C.swSaveAsOptions_Silent | C.swSaveAsOptions_Copy, None, None, 0, 0)
-    if not ok or not target.exists():
+    if not ok:
         raise SwError(f"SolidWorks could not save {target.name} (code {err}).")
+    check_fresh(target, before, "Forming tool save")
     return {"feature": SW.cast(f, "IFeature").Name, "file": str(target), "removed_faces": len(remove_faces or [])}
 
 

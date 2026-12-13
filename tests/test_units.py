@@ -202,6 +202,62 @@ def test_tools_registered_with_annotations():
     assert f"{len(tools)} tools and one prompt" in readme
 
 
+
+def test_discovery_mode_lists_three_tools_and_reaches_all(tmp_path):
+    import json
+
+    from mcp.server.mcpserver import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from solidworks_mcp_tr import discovery, server
+
+    full = asyncio.run(server.mcp.list_tools())
+    mcp, catalog = MCPServer(name="t"), MCPServer(name="c")
+    for fn, ann in server.TOOLS:
+        if getattr(fn, "requires", None) is None:
+            mcp.add_tool(fn, annotations=ann, structured_output=False)
+            catalog.add_tool(fn, annotations=ann, structured_output=False)
+    discovery.install(mcp, catalog)
+    listed = asyncio.run(mcp.list_tools())
+    assert [t.name for t in listed] == list(discovery.GATEWAY)
+    size = lambda tools: len(json.dumps([t.model_dump(mode="json") for t in tools]))  # noqa: E731
+    assert size(listed) * 10 < size(full)  # the point of the mode: a much smaller tool list
+
+    def call(name, args):
+        res = asyncio.run(mcp.call_tool(name, args))
+        return json.loads(res.content[0].text)
+
+    assert call("find_tools", {})["count"] == len(full)
+    for query, expected in (("hole table", "drawing_table"), ("export step", "export"), ("fillet edges", "fillet"),
+                            ("mass", "mass_properties"), ("tolerance stack", "tolerance_stack")):
+        assert call("find_tools", {"query": query, "limit": 3})["tools"][0]["name"] == expected, query
+    hit = call("find_tools", {"query": "delete body"})["tools"][0]
+    assert hit["name"] == "delete_body" and hit["changes_model"] is True and hit["verified_on"] == ["2027"]
+    schema = call("describe_tool", {"name": "tolerance_stack"})
+    assert "contributors" in schema["input_schema"]["properties"] and schema["changes_model"] is False
+    from solidworks_mcp_tr import registry
+    from solidworks_mcp_tr.config import Settings
+
+    registry.configure(Settings(workspace=tmp_path, audit_enabled=False))
+    assert "dialogs" in call("call_tool", {"name": "dialog_list"})  # runs without SolidWorks, like on CI
+    for name, args, match in (("call_tool", {"name": "no_such_tool"}, "No tool named"),
+                              ("call_tool", {"name": "find_tools"}, "discovery tool"),
+                              ("describe_tool", {"name": "nope"}, "No tool named"),
+                              ("find_tools", {"query": "zzqx"}, "No tool matches")):
+        with pytest.raises(ToolError, match=match):
+            asyncio.run(mcp.call_tool(name, args))
+
+
+def test_tool_mode_setting():
+    from solidworks_mcp_tr.config import Settings
+
+    s = Settings()
+    assert s.tool_mode == "all"
+    s.tool_mode = "search"
+    with pytest.raises(ValueError, match="tool_mode"):
+        s.validate()
+
+
 def test_member_check_tool_needs_no_solidworks():
     from solidworks_mcp_tr.tools_weldment import member_check
 
@@ -420,3 +476,66 @@ def test_cut_list_without_english_names():
              ([1.0, 0.0, 0.0], [0.1, 0.02, 0.0, 0.1, 0.04, 0.03], 0.0050)]
     cut = tw._cut_from_geometry([1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.3, 0.0, 0.0], faces)
     assert cut == {"length_mm": 300.0, "angle1_deg": 0.0, "angle2_deg": 45.0}
+
+
+def test_capability_levels_are_current_and_honest():
+    import importlib.util
+
+    from solidworks_mcp_tr import compat, server
+
+    spec = importlib.util.spec_from_file_location("build_capabilities", Path(__file__).parents[1] / "tools" / "build_capabilities.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    caps = compat.matrix()["capabilities"]
+    # the file matches what the script builds now: a new tool or test needs `uv run python tools/build_capabilities.py`
+    assert caps == build.build(compat.matrix()), "run: uv run python tools/build_capabilities.py"
+    names = {fn.__name__ for fn, _ in server.TOOLS}
+    assert set(caps["tools"]) == names
+    tested = build.tested_tools(names)
+    for tool, per in caps["tools"].items():
+        assert set(per) == {str(v) for v in compat.matrix()["versions"]}
+        for major, lvl in per.items():
+            assert lvl in caps["levels"]
+            if lvl == "verified":  # only with a live test that calls the tool and a recorded run on that version
+                assert tool in tested and major in caps["evidence"], (tool, major)
+    assert compat.levels("extrude") == {"2024": "pilot", "2025": "pilot", "2026": "pilot", "2027": "verified"}
+    assert compat.level_summary(32)["pilot"] == len(names) and "note" in compat.level_summary(32)
+    assert compat.level_summary(35)["evidence"]["revision"].startswith("35.")
+
+
+
+def test_pdf_dimension_matching():
+    from solidworks_mcp_tr.tools_doc import match_dimensions, pdf_numbers
+
+    assert pdf_numbers(" 12,25 \n M6 <MOD-DIAM> 5,00 THRU 2:1 80.5") == [(12.25, 2), (6, 0), (5.0, 2), (2, 0), (1, 0), (80.5, 1)]
+    text = " 12,25 \n 80,50 \n 50,00 \n M6 <MOD-DIAM> 5,00 THRU ALL\nSCALE 2:1 90°"
+    r = match_dimensions([("D1@Boss", 12.25), ("D1@Sketch", 80.5), ("D2@Sketch", 50.0), ("RD1", 5.0), ("A1", 90.0)], text)
+    assert r == {"dimensions": 5, "found": 5, "missing": []}
+    # rounding to the printed decimals, and a printed number serves one dimension only
+    r = match_dimensions([("a", 49.996), ("b", 50.0), ("c", 34.6)], " 50,00 \n 33 ")  # 33.3 would print as 33
+    assert r["found"] == 1 and sorted(m["name"] for m in r["missing"]) == ["b", "c"]
+    assert match_dimensions([("neg", -10.0)], "10")["missing"] == []  # signed values print without the sign
+
+
+def test_check_fresh(tmp_path):
+    import os
+    import time
+
+    from solidworks_mcp_tr.errors import SwError
+    from solidworks_mcp_tr.registry import check_fresh, file_state
+
+    p = tmp_path / "out.pdf"
+    with pytest.raises(SwError, match="wrote no file"):
+        check_fresh(p, file_state(p), "Export")
+    p.write_bytes(b"old")
+    before = file_state(p)
+    with pytest.raises(SwError, match="STALE"):  # the file from an earlier run is still there, untouched
+        check_fresh(p, before, "Export")
+    time.sleep(0.01)
+    p.write_bytes(b"")
+    with pytest.raises(SwError, match="empty"):
+        check_fresh(p, before, "Export")
+    p.write_bytes(b"new")
+    os.utime(p, ns=(before[0] + 10**6, before[0] + 10**6))
+    r = check_fresh(p, before, "Export")
+    assert r["fresh"] and r["bytes"] == 3 and r["sha256"] == "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437"

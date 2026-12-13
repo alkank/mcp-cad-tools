@@ -19,5 +19,11 @@ soheil-mp/solidworks-mcp and rdolan5/solidworks-mcp-2 (see THIRD-PARTY-NOTICES.m
 - SOLIDWORKS Simulation: `simulate` (static, frequency, buckling, steady thermal), `sim_plot`, `sim_list`, `sim_delete`.
 - Pack and Go: `doc_pack`.
 - Four agent skills in `skills/`: CAD model review, drawing to 3D, 3D to drawing and assembly.
+- Checked outputs: exports and saves fail with `STALE` when the file was not rewritten in the call, and return its
+  SHA-256; drawing PDFs are read back (`pdf_check`: pages per sheet, every visible dimension found in the text).
+- Capability levels per tool and version in `api_matrix.json`: `verified` (run by a passing live test on that version)
+  or `pilot`; shown by `sw_info`, `find_tools` and `describe_tool`, built by `tools/build_capabilities.py`.
+- Discovery mode (`--tool-mode discovery`): three gateway tools (`find_tools`, `describe_tool`, `call_tool`) in place
+  of the full list, about 80 times less context; every tool runs through `call_tool` with the same checks.
 - Opt-in raw API access: `sw_api`, `sw_api_batch`, `sw_api_refs` with `--allow-raw-api`.
 - `doctor` lists installed SOLIDWORKS versions and their support status.
