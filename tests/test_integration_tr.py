@@ -144,6 +144,10 @@ def test_raw_api_is_opt_in(tmp_path: Path):
         assert str(rev["result"]).split(".")[0].isdigit()
         batch = await c.call("sw_api_batch", calls=[{"path": "app.GetDocumentCount"}, {"path": "app.NoSuchMember"}])
         assert batch["failed_at"] == 1 and len(batch["results"]) == 1
+        await c.call("sw_api", path="app.GetUserPreferenceToggle", args=[0], keep_as="toggle")
+        await c.call("sw_api", path="app.ActiveDoc", keep_as="nodoc")  # nothing open: None is not kept
+        refs = await c.call("sw_api_refs")
+        assert refs == {"refs": {"toggle": "bool"}, "active_document": None}, refs
 
     run(tmp_path, with_api, "--allow-raw-api")
 

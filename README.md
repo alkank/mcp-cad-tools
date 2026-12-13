@@ -93,7 +93,7 @@ All lengths are millimetres and all angles degrees, in both directions.
 
 Newer versions are expected to work (the server keeps everything the newest known version has) and are reported as untested.
 
-**Capability levels.** `api_matrix.json` also gives every tool a level per version: `verified` when a live integration test that passed on that version runs the tool (at least once, not every option), `pilot` when the API is there but no live test has run it. Today 122 of 124 tools are verified on 2027 and all are pilot on 2024-2026. `sw_info` reports the counts for the running version, and in discovery mode `find_tools` and `describe_tool` show each tool's levels. `tools/build_capabilities.py` rebuilds the levels from the tests and the recorded runs; a unit test fails when they are out of date or claim a run that is not recorded.
+**Capability levels.** `api_matrix.json` also gives every tool a level per version: `verified` when a live integration test that passed on that version runs the tool (at least once, not every option), `pilot` when the API is there but no live test has run it. Today all 124 tools are verified on 2027 and all are pilot on 2024-2026. `sw_info` reports the counts for the running version, and in discovery mode `find_tools` and `describe_tool` show each tool's levels. `tools/build_capabilities.py` rebuilds the levels from the tests and the recorded runs; a unit test fails when they are out of date or claim a run that is not recorded.
 
 ## Limitations
 

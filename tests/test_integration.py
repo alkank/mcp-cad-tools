@@ -896,6 +896,14 @@ def test_weldment_frame(tmp_path: Path):
             assert frame["members"] == 5 and frame["volume_mm3"] == pytest.approx(144 * (1000 + 240), rel=0.001)
             cuts = {(i["quantity"], i["length_mm"]) for i in (await c.call("cut_list"))["items"]}
             assert cuts == {(2, 300.0), (2, 200.0), (1, 240.0)}  # butted members: long sides full length, upright trimmed
+            # the 300 mm side, simply supported, 100 N at mid-span: I = (20^4 - 16^4) / 12, M = PL/4, f = PL^3/(48EI)
+            check = await c.call("member_check", shape="square_tube", size=[20, 2], length=300, e_modulus=69000,
+                                 yield_strength=275, ultimate_strength=310, load=100, max_deflection=0.2)
+            i = (20**4 - 16**4) / 12
+            assert check["section"]["ixx_mm4"] == pytest.approx(i, rel=1e-3) and check["section"]["area_mm2"] == pytest.approx(144)
+            assert check["bending_stress_MPa"] == pytest.approx(100 * 300 / 4 * 10 / i, rel=1e-3)
+            assert check["deflection_mm"] == pytest.approx(100 * 300**3 / (48 * 69000 * i), rel=1e-3) and check["deflection_ok"]
+            assert check["ms_yield"] == pytest.approx(275 / check["max_stress_MPa"] - 1, rel=1e-3)
             await c.call("start_sketch", on="plane:Top")
             await c.call("sketch", entities=[{"type": "line", "from": [0, -300], "to": [300, -300]}])
             await c.call("finish_sketch")
