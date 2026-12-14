@@ -1,4 +1,4 @@
-# mcp-cad-tools
+# <img src="assets/mcp-cad-tools-icon.png" width="36" alt=""> mcp-cad-tools
 
 [![CI](https://github.com/alkank/mcp-cad-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/alkank/mcp-cad-tools/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -30,6 +30,21 @@ Bu proje üç açık kaynak sunucunun en iyi yanlarını birleştirir (ayrıntı
 | [soheil-mp/solidworks-mcp](https://github.com/soheil-mp/solidworks-mcp) | Fikirler: kullanıcının belgelerini koruma ve yedekleme, zaman aşımı ve diyalog yönetimi, Simulation, Pack and Go |
 | [rdolan5/solidworks-mcp-2](https://github.com/rdolan5/solidworks-mcp-2) | Fikirler: isteğe bağlı ham COM API aracı (toplu çağrı, kalıcı referanslar), kayıt defterinden sürüm keşfi |
 
+## Teknik resimden 3B modele ve modelden teknik resme
+
+[İsteğe bağlı CAD becerileri](skills/) iki yönde de çalışır. [Sunucuyu kurduktan](#kurulum) sonra kullanacağın beceri klasörlerini Codex için `.agents/skills/`, Claude Code için `.claude/skills/` altına kopyala.
+
+- **[Teknik resimden 3B parçaya](skills/cad-drawing-to-3d/SKILL.md)** — Ajan, ölçülendirilmiş teknik resimden düzenlenebilir parametrik bir parça oluşturur. Parçanın şeklini belirleyen bir ölçü eksikse sana sorar.
+- **[3B modelden teknik resme](skills/cad-3d-to-drawing/SKILL.md)** — Ajan, parçaya veya montaja bağlı bir teknik resim oluşturur, görünüşleri ve ölçüleri ekler, ardından çizimi PDF veya DXF olarak dışa aktarabilir.
+
+Bu örnekte sunucu SOLIDWORKS 2027'de bir bağlantı parçası oluşturdu, geometrisini denetledi ve dört görünüşlü bir teknik resim hazırladı. Dışa aktarılan PDF'de beş ölçünün tamamını buldu. Ayrıntılar için görsellere tıklayabilirsin.
+
+| 3B parça | Teknik resim ve PDF kontrolü |
+| --- | --- |
+| [![İki silindirik havşalı ve iki dişli deliği olan bağlantı parçası](assets/bracket-model.png)](assets/bracket-model.png) | [![Dört görünüşlü teknik resim ve kontrol edilen beş ölçü](assets/bracket-drawing.png)](assets/bracket-drawing.png) |
+
+[Ayrı bir örnekte pim ve delik arasındaki boşluğun tolerans hesabını incele](assets/tolerance-stack.png).
+
 ## Bu sürümde yeni olanlar
 
 - **2024–2027 uyumluluğu.** Dört sürümün interop derlemelerinden çıkarılmış bir API matrisi (`data/api_matrix.json`, 12 740 üye) hangi üyenin hangi sürümde olduğunu bilir. Farklı olan yerlerde yedek yol kullanılır: STEP AP242 2026 öncesinde `PublishSTEP242File` ile yayımlanır, GD&T "tüm çevre" işareti 2027 öncesinde "bu taraf tüm çevre" ile çizilir. Yeni sürümde eklenmiş bir üyeye eski sürümde erişilirse anlaşılır bir `NOT_SUPPORTED` mesajı döner. `tests/test_compat.py`, korumasız sürüme bağlı her çağrıda başarısız olur. Matris ayrıca her araca sürüm başına bir seviye verir: o sürümde geçen bir canlı entegrasyon testi aracı çalıştırıyorsa `verified` (en az bir kez, her seçenek değil), API var ama canlı test yoksa `pilot`. Bugün 2027'de 124 aracın hepsi `verified`, 2024-2026'da hepsi `pilot`. `sw_info` çalışan sürümün özetini, keşif modunda `find_tools` ve `describe_tool` her aracın seviyelerini gösterir; `tools/build_capabilities.py` seviyeleri testlerden ve kayıtlı koşulardan yeniden üretir.
@@ -45,7 +60,7 @@ Bu proje üç açık kaynak sunucunun en iyi yanlarını birleştirir (ayrıntı
 
 ## Kurulum
 
-Gereksinimler: Windows 10/11, lisanslı SOLIDWORKS 2024–2027, Python 3.10+. Sunucu SOLIDWORKS ile aynı makinede çalışır.
+Windows 10 veya 11 üzerinde Python 3.10 veya üzeri ve lisanslı SOLIDWORKS 2024–2027 aynı bilgisayarda kurulu olmalı. Aşağıdaki komutlar için `uv` ve Git de gerekir.
 
 ```powershell
 uv tool install git+https://github.com/alkank/mcp-cad-tools

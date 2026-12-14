@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tempfile
 from pathlib import Path
 
 from . import __version__
@@ -203,9 +204,8 @@ def cmd_doctor(ns: argparse.Namespace) -> int:
         line("FAIL", "SolidWorks session", str(e))
     try:
         s.workspace.mkdir(parents=True, exist_ok=True)
-        probe_file = s.workspace / ".write-test"
-        probe_file.write_text("x")
-        probe_file.unlink()
+        with tempfile.NamedTemporaryFile(dir=s.workspace, prefix=".write-test-") as probe_file:
+            probe_file.write(b"x")
         line("ok", "workspace", str(s.workspace))
     except OSError as e:
         ok = False

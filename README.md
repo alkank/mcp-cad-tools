@@ -1,4 +1,4 @@
-# mcp-cad-tools
+# <img src="assets/mcp-cad-tools-icon.png" width="36" alt=""> mcp-cad-tools
 
 ![mcp-cad-tools: Connect AI agents to SOLIDWORKS for 3D parts, assemblies, and drawings](assets/mcp-cad-tools-banner.webp)
 
@@ -26,6 +26,21 @@ The agent works in millimetres and degrees; the server calls the SOLIDWORKS COM 
 
 It combines the best of three open-source servers (details in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)): the code base of [0xFFD/solidworks-mcp](https://github.com/0xFFD/solidworks-mcp) (MIT), the safety and Simulation ideas of [soheil-mp/solidworks-mcp](https://github.com/soheil-mp/solidworks-mcp), and the opt-in raw API idea of [rdolan5/solidworks-mcp-2](https://github.com/rdolan5/solidworks-mcp-2).
 
+## From drawing to 3D and back
+
+The [optional CAD skills](skills/) let an agent work in both directions. Copy the skill folders you need into `.agents/skills/` for Codex or `.claude/skills/` for Claude Code after [installing the server](#install).
+
+- **[2D drawing to 3D part](skills/cad-drawing-to-3d/SKILL.md)** — Rebuild a dimensioned drawing as an editable parametric part. If a missing dimension changes the shape, the agent asks you for it.
+- **[3D model to 2D drawing](skills/cad-3d-to-drawing/SKILL.md)** — Create a drawing linked to a part or assembly, add views and dimensions, and export a PDF or DXF.
+
+In this SOLIDWORKS 2027 example, the server built a mounting bracket, checked its geometry and generated a four-view drawing. It found all five dimension values in the exported PDF. Select either image to see the details.
+
+| 3D part | Drawing and PDF check |
+| --- | --- |
+| [![Mounting bracket with two counterbores and two tapped holes](assets/bracket-model.png)](assets/bracket-model.png) | [![Four drawing views with the five checked dimensions](assets/bracket-drawing.png)](assets/bracket-drawing.png) |
+
+[See a separate pin and hole tolerance calculation](assets/tolerance-stack.png).
+
 ## New in this server
 
 - **SOLIDWORKS 2024 to 2027.** An API matrix reflected from the four versions' interop assemblies (`data/api_matrix.json`, 12,740 members) tells which member exists where. Where the API differs a fallback is used: STEP AP242 is published with `PublishSTEP242File` before 2026, and the all-over GD&T modifier falls back to all-over-this-side before 2027. A member added in a newer version gives a clear `NOT_SUPPORTED` message on an older one. `tests/test_compat.py` fails on any version-dependent call without a guard.
@@ -41,7 +56,7 @@ It combines the best of three open-source servers (details in [THIRD-PARTY-NOTIC
 
 ## Install
 
-Requirements: Windows 10 or 11, a licensed SOLIDWORKS 2024 to 2027, Python 3.10 or newer, on the same machine.
+Use Windows 10 or 11 with Python 3.10 or newer and a licensed copy of SOLIDWORKS 2024–2027 on the same machine. The commands below also require `uv` and Git.
 
 ```powershell
 uv tool install git+https://github.com/alkank/mcp-cad-tools
@@ -55,7 +70,7 @@ solidworks-mcp-tr install
 claude mcp add --scope user mcp-solidworks -- solidworks-mcp-tr serve
 ```
 
-The settings table is in the Turkish section above (flags and `SOLIDWORKS_MCP_TR_*` environment variables).
+The [settings table in the Turkish README](README.tr.md#ayarlar) lists the flags and their `SOLIDWORKS_MCP_TR_*` environment variables.
 
 ## Tools
 

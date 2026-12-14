@@ -312,6 +312,22 @@ def test_cli_version(capsys):
     assert __version__ in capsys.readouterr().out
 
 
+def test_doctor_preserves_existing_workspace_files(tmp_path: Path, monkeypatch):
+    pytest.importorskip("pythoncom")
+    from solidworks_mcp_tr import cli, com
+
+    monkeypatch.setattr(cli, "installed_versions", lambda: [{"name": "mock", "supported": True}])
+    monkeypatch.setattr(com, "configure", lambda **kwargs: None)
+    info = {"label": "mock", "revision": "mock", "docs": 0, "template": "", "simulation": False}
+    monkeypatch.setattr(com, "on_com", lambda fn: info)
+
+    existing = tmp_path / ".write-test"
+    existing.write_bytes(b"keep me")
+    assert cli.main(["doctor", "--no-launch", "--workspace", str(tmp_path)]) == 0
+    assert list(tmp_path.iterdir()) == [existing]
+    assert existing.read_bytes() == b"keep me"
+
+
 def test_sketch_references():
     from solidworks_mcp_tr.tools_sketch import _SEG_RE
 

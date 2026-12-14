@@ -1,12 +1,13 @@
-# MCP CAD Tools: dört skill
+# MCP CAD Tools için dört CAD becerisi
 
 Bu paket MCP sunucusunu kurmaz, ayarlamaz veya değiştirmez.
 
-- `cad-model-review`: Salt okunur model incelemesi.
-- `cad-drawing-to-3d`: Ölçülendirilmiş teknik resimden düzenlenebilir 3D model.
-- `cad-3d-to-drawing`: 3D modelden modele bağlı teknik resim, istenirse PDF veya DXF.
+- [`cad-model-review`](cad-model-review/SKILL.md) modeli değiştirmeden inceler.
+- [`cad-drawing-to-3d`](cad-drawing-to-3d/SKILL.md) ölçülendirilmiş teknik resimden düzenlenebilir bir 3B parça oluşturur.
+- [`cad-3d-to-drawing`](cad-3d-to-drawing/SKILL.md) modele bağlı teknik resim oluşturur ve istenirse PDF veya DXF olarak dışa aktarır.
+- [`cad-assembly`](cad-assembly/SKILL.md) parçaları montaja ekler, montaj ilişkilerini ve çakışmaları denetler, istenirse malzeme listesi oluşturur.
 
-Claude Code MCP çalışması bittiğinde, `skills/` altındaki dört klasörü Codex için projenin `.agents/skills/` dizinine, Claude Code için `.claude/skills/` dizinine kopyala. Varsa mevcut aynı adlı skill'i incelemeden üzerine yazma. Kopyalardan biri zorunlu değil. Skill, o istemcide zaten ayarlanmış olan CAD MCP araçlarını kullanır.
+CAD MCP sunucusunu istemcinde yapılandırdıktan sonra `skills/` altından kullanacağın klasörleri seç. Klasörleri tüm içerikleriyle birlikte Codex için projenin `.agents/skills/` dizinine, Claude Code için `.claude/skills/` dizinine kopyala. Aynı adlı bir beceri varsa üzerine yazmadan önce içeriğini incele.
 
 ## SOLIDWORKS 2027 kısa test planı
 
