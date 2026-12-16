@@ -9,6 +9,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-server-6E56CF)
 [![Agent skills](https://img.shields.io/badge/agent%20skills-4-orange)](skills/)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=alkank_mcp-cad-tools&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=alkank_mcp-cad-tools)
 
 **MCP server for SOLIDWORKS 2024, 2025, 2026 and 2027.** It lets an AI agent in Claude Code, Claude Desktop, Codex, Cursor, VS Code or any MCP client build parts, assemblies, drawings and analyses in SOLIDWORKS.
 
